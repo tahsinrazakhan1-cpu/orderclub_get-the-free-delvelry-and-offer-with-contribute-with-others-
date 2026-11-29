@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Community Group Ordering - Cart</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Community Group Order</h1>
+
+    <section class="card">
+      <h2>Add an Item</h2>
+      <form id="item-form" novalidate>
+        <div class="form-row">
+          <label for="member-name">Member Name</label>
+          <input type="text" id="member-name" placeholder="e.g. Aarav" />
+        </div>
+
+        <div class="form-row">
+          <label for="item-name">Item Name</label>
+          <input type="text" id="item-name" placeholder="e.g. Veg Biryani" />
+        </div>
+
+        <div class="form-row">
+          <label for="item-price">Price (₹)</label>
+          <input type="number" id="item-price" placeholder="e.g. 150" step="any" />
+        </div>
+
+        <div class="form-row">
+          <label for="item-quantity">Quantity</label>
+          <input type="number" id="item-quantity" value="1" step="1" />
+        </div>
+
+        <p id="error-message" class="error-message" role="alert"></p>
+
+        <button type="submit">Add Item</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Order Items</h2>
+      <ul id="item-list" class="item-list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Order Total &amp; Target</h2>
+      <p class="total-text">Combined Total: <strong>₹<span id="total-amount">0</span></strong></p>
+
+      <div class="progress-bar">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+
+      <p id="target-message" class="target-message"></p>
+    </section>
+
+    <section class="card">
+      <h2>Member Subtotals</h2>
+      <ul id="member-summary" class="member-summary"></ul>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
