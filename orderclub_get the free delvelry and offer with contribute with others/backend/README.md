@@ -30,3 +30,15 @@ Server running on port 3000
 ```
 
 The API will be available at `http://localhost:3000`.
+
+## Viewing Data in Supabase
+
+1. Open your project in the [Supabase Dashboard](https://supabase.com/dashboard).
+2. **Table Editor:** Click **Table Editor** in the left sidebar to browse rows in `users`, `communities`, `community_members`, `group_orders`, `cart_items`, `payments`, `messages`, and `items`.
+3. **SQL Editor:** Click **SQL Editor** in the left sidebar to run custom `SELECT` queries.
+
+### Security Rules
+
+- Keep `DATABASE_URL` and `JWT_SECRET` **only** in `backend/.env` (which is listed in `.gitignore`). Never put database passwords or Supabase keys in `frontend/` or committed files.
+- Row Level Security (RLS) is enabled on every table in `public` with **no** public (`anon`) policies, so nobody can read your tables via Supabase's public REST API. Your Express backend connects as the database owner via `DATABASE_URL` and still has full access.
+- Never return or log `password_hash` in any API route or script.

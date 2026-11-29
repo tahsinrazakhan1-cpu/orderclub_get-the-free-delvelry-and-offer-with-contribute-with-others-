@@ -4,7 +4,8 @@
   "description": "PostgreSQL-backed Express API for the Community Group Ordering Platform",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check-db": "node check-db.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
