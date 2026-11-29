@@ -105,6 +105,11 @@ router.post("/communities/:id/groups", requireAuth, async (req, res) => {
       ]
     );
 
+    const io = req.app.get("io");
+    if (io) {
+      io.to(`community:${communityId}`).emit("community:groups-updated", { communityId });
+    }
+
     res.status(201).json(formatGroupRow(result.rows[0]));
   } catch (error) {
     console.error("Error creating group order:", error.message);
@@ -342,6 +347,14 @@ router.post("/groups/:id/items", requireAuth, async (req, res) => {
 
     const totals = await getGroupTotals(groupId, Number(group.target_amount));
 
+    const io = req.app.get("io");
+    if (io) {
+      io.to(`group:${groupId}`).emit("group:updated", { groupId });
+      io.to(`community:${group.community_id}`).emit("community:groups-updated", {
+        communityId: group.community_id,
+      });
+    }
+
     res.status(201).json({
       item: newItem,
       ...totals,
@@ -370,6 +383,7 @@ router.delete("/cart-items/:itemId", requireAuth, async (req, res) => {
         ci.quantity,
         ci.created_at,
         g.leader_id,
+        g.community_id,
         g.status,
         g.target_amount
       FROM cart_items ci
@@ -399,6 +413,16 @@ router.delete("/cart-items/:itemId", requireAuth, async (req, res) => {
     await pool.query("DELETE FROM cart_items WHERE id = $1", [itemId]);
 
     const totals = await getGroupTotals(row.group_order_id, Number(row.target_amount));
+
+    const io = req.app.get("io");
+    if (io) {
+      io.to(`group:${row.group_order_id}`).emit("group:updated", {
+        groupId: row.group_order_id,
+      });
+      io.to(`community:${row.community_id}`).emit("community:groups-updated", {
+        communityId: row.community_id,
+      });
+    }
 
     res.json({
       item: {
@@ -465,6 +489,66 @@ router.get("/groups/:id/my-items", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Error fetching user's items:", error.message);
     res.status(500).json({ error: "Database error while fetching your items." });
+  }
+});
+
+// GET /groups/:id/messages — returns the last 50 chat messages (oldest first), with optional ?before=<id>
+router.get("/groups/:id/messages", requireAuth, async (req, res) => {
+  const groupId = Number(req.params.id);
+  if (!Number.isInteger(groupId) || groupId < 1) {
+    return res.status(404).json({ error: "Group order not found." });
+  }
+
+  const beforeId = req.query.before ? Number(req.query.before) : null;
+  if (req.query.before && (!Number.isInteger(beforeId) || beforeId < 1)) {
+    return res.status(400).json({ error: "before must be a valid message ID." });
+  }
+
+  try {
+    const groupResult = await pool.query(
+      "SELECT id, community_id FROM group_orders WHERE id = $1",
+      [groupId]
+    );
+    if (groupResult.rows.length === 0) {
+      return res.status(404).json({ error: "Group order not found." });
+    }
+
+    const isMember = await isCommunityMember(groupResult.rows[0].community_id, req.user.id);
+    if (!isMember) {
+      return res.status(403).json({ error: "You are not a member of this community." });
+    }
+
+    const params = [groupId];
+    let beforeClause = "";
+    if (beforeId) {
+      params.push(beforeId);
+      beforeClause = "AND m.id < $2";
+    }
+
+    const result = await pool.query(
+      `SELECT m.id, m.group_order_id, m.user_id, u.name AS user_name, m.body, m.created_at
+      FROM messages m
+      JOIN users u ON u.id = m.user_id
+      WHERE m.group_order_id = $1 ${beforeClause}
+      ORDER BY m.id DESC
+      LIMIT 50`,
+      params
+    );
+
+    // Reverse so messages are returned oldest-first
+    const messages = result.rows.reverse().map((row) => ({
+      id: row.id,
+      groupId: row.group_order_id,
+      userId: row.user_id,
+      userName: row.user_name,
+      body: row.body,
+      createdAt: row.created_at,
+    }));
+
+    res.json(messages);
+  } catch (error) {
+    console.error("Error fetching messages:", error.message);
+    res.status(500).json({ error: "Database error while fetching messages." });
   }
 });
 

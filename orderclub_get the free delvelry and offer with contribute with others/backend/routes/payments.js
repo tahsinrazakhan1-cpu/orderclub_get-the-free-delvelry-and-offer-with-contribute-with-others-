@@ -57,7 +57,7 @@ router.post("/groups/:id/lock", requireAuth, async (req, res) => {
     await client.query("BEGIN");
 
     const groupResult = await client.query(
-      "SELECT id, status, leader_id, target_amount, delivery_fee FROM group_orders WHERE id = $1 FOR UPDATE",
+      "SELECT id, community_id, status, leader_id, target_amount, delivery_fee FROM group_orders WHERE id = $1 FOR UPDATE",
       [groupId]
     );
 
@@ -120,6 +120,14 @@ router.post("/groups/:id/lock", requireAuth, async (req, res) => {
 
     const summary = await getPaymentSummary(groupId);
     const itemsTotal = itemsTotalPaise / 100;
+
+    const io = req.app.get("io");
+    if (io) {
+      io.to(`group:${groupId}`).emit("group:updated", { groupId });
+      io.to(`community:${group.community_id}`).emit("community:groups-updated", {
+        communityId: group.community_id,
+      });
+    }
 
     res.json({
       status: "locked",
@@ -229,6 +237,11 @@ router.post("/groups/:id/payments/:userId/mark-paid", requireAuth, async (req, r
 
     const summary = await getPaymentSummary(groupId);
 
+    const io = req.app.get("io");
+    if (io) {
+      io.to(`group:${groupId}`).emit("group:updated", { groupId });
+    }
+
     res.json({
       payment: updatedPayment,
       totalCollected: summary.totalCollected,
@@ -286,6 +299,15 @@ router.post("/groups/:id/status", requireAuth, async (req, res) => {
     );
 
     const updated = updateResult.rows[0];
+
+    const io = req.app.get("io");
+    if (io) {
+      io.to(`group:${groupId}`).emit("group:updated", { groupId });
+      io.to(`community:${updated.community_id}`).emit("community:groups-updated", {
+        communityId: updated.community_id,
+      });
+    }
+
     res.json({
       ...updated,
       target_amount: Number(updated.target_amount),

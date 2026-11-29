@@ -1,4 +1,5 @@
 require("dotenv").config();
+const http = require("http");
 const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcryptjs");
@@ -8,9 +9,15 @@ const requireAuth = require("./middleware/auth");
 const communitiesRouter = require("./routes/communities");
 const groupsRouter = require("./routes/groups");
 const paymentsRouter = require("./routes/payments");
+const setupSocket = require("./socket");
 
 const app = express();
+const server = http.createServer(app);
 const PORT = 3000;
+
+// Attach Socket.IO to the HTTP server and make io accessible to routes
+const io = setupSocket(server);
+app.set("io", io);
 
 // Target order value in rupees (change this number to update the goal)
 const TARGET_AMOUNT = 1000;
@@ -253,6 +260,6 @@ app.get("/summary", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
