@@ -16,7 +16,7 @@ export default function SignupPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (isLoggedIn) {
-    return <Navigate to="/communities" replace />;
+    return <Navigate to="/home" replace />;
   }
 
   async function handleSubmit(event) {

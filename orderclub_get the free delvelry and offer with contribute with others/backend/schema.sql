@@ -74,3 +74,35 @@ CREATE TABLE IF NOT EXISTS messages (
   body TEXT NOT NULL,
   created_at TIMESTAMP DEFAULT NOW()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS home_community_id INTEGER REFERENCES communities(id);
+ALTER TABLE communities ADD COLUMN IF NOT EXISTS name_normalized TEXT;
+
+WITH normalized AS (
+  SELECT
+    id,
+    LOWER(REGEXP_REPLACE(TRIM(name), '[^a-zA-Z0-9]', '', 'g')) AS base_norm,
+    ROW_NUMBER() OVER (
+      PARTITION BY LOWER(REGEXP_REPLACE(TRIM(name), '[^a-zA-Z0-9]', '', 'g'))
+      ORDER BY id ASC
+    ) AS rn
+  FROM communities
+)
+UPDATE communities c
+SET name_normalized = CASE
+  WHEN n.rn = 1 AND n.base_norm <> '' THEN n.base_norm
+  ELSE n.base_norm || c.id::text
+END
+FROM normalized n
+WHERE c.id = n.id AND (c.name_normalized IS NULL OR c.name_normalized = '');
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_communities_name_normalized ON communities(name_normalized);
+
+UPDATE users u
+SET home_community_id = sub.community_id
+FROM (
+  SELECT DISTINCT ON (user_id) user_id, community_id
+  FROM community_members
+  ORDER BY user_id, joined_at ASC
+) sub
+WHERE u.id = sub.user_id AND u.home_community_id IS NULL;

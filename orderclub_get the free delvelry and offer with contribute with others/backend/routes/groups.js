@@ -36,7 +36,33 @@ router.post("/communities/:id/groups", requireAuth, async (req, res) => {
   }
 
   const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
-  const store = typeof req.body.store === "string" ? req.body.store.trim() : "";
+  const rawStore = typeof req.body.store === "string" ? req.body.store.trim() : "";
+  const customStore =
+    typeof req.body.custom_store === "string" ? req.body.custom_store.trim() : "";
+  const allowedStores = [
+    "Blinkit",
+    "Zomato",
+    "Swiggy Instamart",
+    "Zepto",
+    "Amazon",
+    "Other",
+  ];
+
+  let store = rawStore;
+  if (!allowedStores.includes(rawStore)) {
+    return res.status(400).json({
+      error:
+        "Store must be one of: Blinkit, Zomato, Swiggy Instamart, Zepto, Amazon, or Other.",
+    });
+  }
+  if (rawStore === "Other" && customStore) {
+    if (customStore.length > 30) {
+      return res.status(400).json({
+        error: "Custom store name must be 30 characters or fewer.",
+      });
+    }
+    store = customStore;
+  }
   const pickupPoint =
     typeof req.body.pickup_point === "string" ? req.body.pickup_point.trim() : "";
   const targetAmount = Number(req.body.target_amount);

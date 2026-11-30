@@ -1,22 +1,12 @@
 const express = require("express");
 const pool = require("../db");
 const requireAuth = require("../middleware/auth");
+const { normalizePlaceName, generateJoinCode } = require("../helpers/place");
 
 const router = express.Router();
 
 // Every community route requires a logged-in user
 router.use(requireAuth);
-
-// Generates a random 6-character uppercase code using letters and digits
-function generateJoinCode() {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-  let code = "";
-  for (let i = 0; i < 6; i++) {
-    const randomIndex = Math.floor(Math.random() * chars.length);
-    code += chars[randomIndex];
-  }
-  return code;
-}
 
 // POST /communities — creates a new community and adds the creator as 'admin'
 router.post("/", async (req, res) => {
@@ -28,8 +18,23 @@ router.post("/", async (req, res) => {
     return res.status(400).json({ error: "Community name is required." });
   }
 
+  const normalized = normalizePlaceName(name);
+  if (!normalized) {
+    return res.status(400).json({ error: "Community name must include letters or numbers." });
+  }
+
   const client = await pool.connect();
   try {
+    const existing = await client.query(
+      "SELECT id FROM communities WHERE name_normalized = $1",
+      [normalized]
+    );
+    if (existing.rows.length > 0) {
+      return res.status(409).json({
+        error: "A place with this name already exists. Search for it and join using its code.",
+      });
+    }
+
     await client.query("BEGIN");
 
     // Generate a unique join_code (retry if the random code already exists)
@@ -38,8 +43,8 @@ router.post("/", async (req, res) => {
       const joinCode = generateJoinCode();
       try {
         const insertResult = await client.query(
-          "INSERT INTO communities (name, description, join_code, created_by) VALUES ($1, $2, $3, $4) RETURNING id, name, description, join_code, created_by, created_at",
-          [name, description, joinCode, req.user.id]
+          "INSERT INTO communities (name, name_normalized, description, join_code, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, description, join_code, created_by, created_at",
+          [name, normalized, description, joinCode, req.user.id]
         );
         community = insertResult.rows[0];
       } catch (insertError) {

@@ -15,7 +15,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (isLoggedIn) {
-    return <Navigate to="/communities" replace />;
+    return <Navigate to="/home" replace />;
   }
 
   async function handleSubmit(event) {
@@ -33,8 +33,8 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify({ email: email.trim(), password }),
       });
-      login(data.token, data.user);
-      navigate("/communities");
+      await login(data.token, data.user);
+      navigate("/home");
     } catch (err) {
       setError(err.message);
     } finally {

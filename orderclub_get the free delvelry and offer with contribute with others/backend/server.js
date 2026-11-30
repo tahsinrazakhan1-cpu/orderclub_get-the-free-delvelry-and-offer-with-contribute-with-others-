@@ -9,6 +9,7 @@ const requireAuth = require("./middleware/auth");
 const communitiesRouter = require("./routes/communities");
 const groupsRouter = require("./routes/groups");
 const paymentsRouter = require("./routes/payments");
+const placesRouter = require("./routes/places");
 const setupSocket = require("./socket");
 
 const app = express();
@@ -133,15 +134,42 @@ app.post("/login", async (req, res) => {
   }
 });
 
-// Protected route that returns the currently logged-in user's details
-app.get("/me", requireAuth, (req, res) => {
-  res.json(req.user);
+// Protected route that returns the currently logged-in user's details and homePlace
+app.get("/me", requireAuth, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.name, u.email, u.home_community_id, c.name AS home_name, cm.role AS home_role
+      FROM users u
+      LEFT JOIN communities c ON c.id = u.home_community_id
+      LEFT JOIN community_members cm ON cm.community_id = u.home_community_id AND cm.user_id = u.id
+      WHERE u.id = $1`,
+      [req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "User not found." });
+    }
+
+    const row = result.rows[0];
+    res.json({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      homePlace: row.home_community_id
+        ? { id: row.home_community_id, name: row.home_name, role: row.home_role }
+        : null,
+    });
+  } catch (error) {
+    console.error("Error fetching current user:", error.message);
+    res.status(500).json({ error: "Database error while fetching user." });
+  }
 });
 
-// Mount community, group order, and payment routes
+// Mount community, group order, payment, and place/feed routes
 app.use("/communities", communitiesRouter);
 app.use("/", groupsRouter);
 app.use("/", paymentsRouter);
+app.use("/", placesRouter);
 
 // Returns all items stored in the database, ordered by id
 app.get("/items", async (req, res) => {
