@@ -8,15 +8,11 @@ const lastMessageTimeByUser = new Map();
 
 // Attaches Socket.IO to the HTTP server with JWT auth, rooms, and group chat
 function setupSocket(httpServer) {
-  const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:5173")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
   const io = new Server(httpServer, {
     cors: {
-      origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
+      origin: true,
       methods: ["GET", "POST"],
+      credentials: true,
     },
   });
 
